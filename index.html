@@ -6,6 +6,9 @@
 <meta name="description" content="Rashmi & Satchith — wedding invitation, 23 December 2026, Bengaluru">
 <meta property="og:title" content="Rashmi & Satchith">
 <meta property="og:description" content="You are invited — 23 December 2026, Bengaluru">
+<link rel="preload" as="image" href="assets/inside.jpg">
+<link rel="preload" as="image" href="assets/outside.jpg">
+<link rel="preload" as="image" href="assets/seal.png">
 <style>*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
 <title>Rashmi &amp; Satchith</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,8 +55,10 @@
     height: calc(595 * var(--u));
     flex: none;
     transform-style: preserve-3d;
-    transition: transform 1.1s cubic-bezier(.6,.05,.25,1);
+    opacity: 0;
+    transition: transform 1.1s cubic-bezier(.6,.05,.25,1), opacity .8s ease;
   }
+  .card.ready { opacity: 1; }
   .card.flipped { transform: rotateY(180deg); }
 
   .shadow {
@@ -74,7 +79,7 @@
   }
   .center { left: calc(213 * var(--u)); width: calc(416 * var(--u)); background-image: url("assets/inside.jpg"); background-position: calc(-213 * var(--u)) 0; transform: translateZ(-1px); }
 
-  .flap { position: absolute; top: 0; height: 100%; width: calc(213 * var(--u)); transform-style: preserve-3d; transition: transform 1.3s cubic-bezier(.55,.05,.2,1); }
+  .flap { position: absolute; top: 0; height: 100%; width: calc(213 * var(--u)); transform-style: preserve-3d; will-change: transform; backface-visibility: hidden; transition: transform 1.3s cubic-bezier(.55,.05,.2,1); }
   .flap .slice { left: 0; width: 100%; }
   .flap .in { background-image: url("assets/inside.jpg"); }
   .flap .out { transform: rotateY(180deg); background-image: url("assets/outside.jpg"); transform-style: preserve-3d; }
@@ -170,7 +175,7 @@
   </div>
 
   <div class="controls" id="controls">
-    <span class="hint" id="hint">Tap to open</span>
+    <span class="hint" id="hint">Loading invitation…</span>
     <button class="pill" id="flipBtn" type="button" hidden>Turn over</button>
     <button class="pill" id="closeBtn" type="button" hidden>Close</button>
   </div>
@@ -202,8 +207,23 @@
     let timer, busy = false;
     function lock(ms, then) { busy = true; clearTimeout(timer); timer = setTimeout(function () { busy = false; then(); }, ms); }
 
+    // Load every picture first, then fade the whole card in at once, so nothing paints in pieces.
+    let ready = false;
+    const sources = ['assets/inside.jpg', 'assets/outside.jpg', 'assets/seal.png'];
+    Promise.all(sources.map(function (src) {
+      const img = new Image();
+      img.src = src;
+      return (img.decode ? img.decode() : new Promise(function (r) { img.onload = r; })).catch(function () {});
+    })).then(function () {
+      requestAnimationFrame(function () {
+        card.classList.add('ready');
+        hint.textContent = 'Tap to open';
+        setTimeout(function () { ready = true; }, 500);
+      });
+    });
+
     function open() {
-      if (busy || card.classList.contains('open')) return;
+      if (!ready || busy || card.classList.contains('open')) return;
       hint.hidden = true;
       card.classList.add('open');
       lock(FOLD_MS, function () { flipBtn.hidden = false; closeBtn.hidden = false; });
